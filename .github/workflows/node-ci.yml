@@ -1,46 +1,108 @@
 # Reusable workflow — CI Node / TypeScript
-# Pour pawrise-vet-portal (Next.js) et website.
-# Les étapes lint/typecheck/test/build ne s'exécutent que si le script npm existe
-# (--if-present), donc tolérant tant que le repo n'a pas tout défini.
-# Usage :
+# Calqué sur la CI de pawrise-api-core : install, lint, types, build, migrations, tests.
+#
+# - Chaque script npm appelé (lint, typecheck, build) doit exister : un script
+#   manquant fait échouer la CI au lieu de la laisser passer au vert sans rien vérifier.
+# - Base PostgreSQL optionnelle (postgres: true). Quand elle est désactivée, l'image
+#   du service est vide et GitHub ne démarre pas le conteneur.
+#
+# Usage minimal (ex. pawrise-vet-portal) :
+#   jobs:
+#     node:
+#       uses: Pawrise/.github/.github/workflows/node-ci.yml@main
+#
+# Avec base de données (ex. pawrise-api-core) :
 #   jobs:
 #     node:
 #       uses: Pawrise/.github/.github/workflows/node-ci.yml@main
 #       with:
-#         node-version: "20"           # optionnel
-#         working-directory: "."       # optionnel
+#         node-version-file: .nvmrc
+#         postgres: true
+#         migrate-command: npx prisma migrate deploy
+#         test-command: npm run test:all
 name: node-ci
 
 on:
   workflow_call:
     inputs:
       node-version:
+        description: "Version de Node, ignorée si node-version-file est renseigné"
         type: string
-        default: "20"
+        default: "22"
+      node-version-file:
+        description: "Fichier de version relatif à working-directory, ex. .nvmrc"
+        type: string
+        default: ""
       working-directory:
+        description: "Dossier du projet Node"
         type: string
         default: "."
+      postgres:
+        description: "Démarre une base PostgreSQL de test et fournit DATABASE_URL"
+        type: boolean
+        default: false
+      postgres-image:
+        description: "Image de la base de test"
+        type: string
+        default: "postgres:17-alpine"
+      migrate-command:
+        description: "Commande lancée après le build, avant les tests (vide = aucune)"
+        type: string
+        default: ""
+      test-command:
+        description: "Commande de tests"
+        type: string
+        default: "npm test"
 
 jobs:
   build-test:
+    name: Lint, build & tests
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: ${{ inputs.postgres && inputs.postgres-image || '' }}
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: app_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U ci" --health-interval 2s --health-retries 20
+    env:
+      DATABASE_URL: ${{ inputs.postgres && 'postgresql://ci:ci@localhost:5432/app_test' || '' }}
     defaults:
       run:
         working-directory: ${{ inputs.working-directory }}
     steps:
       - uses: actions/checkout@v4
+
       - name: Set up Node
         uses: actions/setup-node@v4
         with:
-          node-version: ${{ inputs.node-version }}
+          node-version: ${{ inputs.node-version-file == '' && inputs.node-version || '' }}
+          node-version-file: ${{ inputs.node-version-file != '' && format('{0}/{1}', inputs.working-directory, inputs.node-version-file) || '' }}
           cache: npm
+          cache-dependency-path: ${{ inputs.working-directory }}/package-lock.json
+
       - name: Install
         run: npm ci
+
       - name: Lint
-        run: npm run lint --if-present
+        run: npm run lint
+
       - name: Typecheck
-        run: npm run typecheck --if-present
-      - name: Tests
-        run: npm test --if-present
+        run: npm run typecheck
+
       - name: Build
-        run: npm run build --if-present
+        run: npm run build
+
+      - name: Migrations
+        if: inputs.migrate-command != ''
+        env:
+          MIGRATE_COMMAND: ${{ inputs.migrate-command }}
+        run: bash -c "$MIGRATE_COMMAND"
+
+      - name: Tests
+        env:
+          TEST_COMMAND: ${{ inputs.test-command }}
+        run: bash -c "$TEST_COMMAND"

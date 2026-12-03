@@ -15,7 +15,7 @@ ici, et appelés par chaque repo avec un fichier appelant de quelques lignes
 | `secret-scan.yml` | **tous** les repos | gitleaks (scan de secrets) |
 | `python-ci.yml` | pawrise-data, pawrise-assistant | **auto-détecte uv / poetry / pip** · ruff (lint) · ruff format · pytest |
 | `rust-ci.yml` | pawrise-backend | fmt · clippy · test · cargo audit |
-| `node-ci.yml` | pawrise-vet-portal, website | npm ci · lint · typecheck · test · build |
+| `node-ci.yml` | pawrise-api-core, pawrise-vet-portal | npm ci · lint · typecheck · build · migrations (option) · tests · **base PostgreSQL de test en option** |
 
 > À venir quand les repos auront du code : `mobile` (Kotlin/Android, Swift/iOS)
 > et `firmware` (C/Zephyr). CI plus spécialisée, on l'ajoutera le moment venu.
@@ -43,6 +43,32 @@ jobs:
 
 > Le chemin `Pawrise/.github/.github/workflows/...` a bien un double `.github` :
 > le 1er est le **nom du repo**, le 2ème le **dossier** des workflows.
+
+### Node avec base de données (exemple : pawrise-api-core)
+
+```yaml
+jobs:
+  node:
+    uses: Pawrise/.github/.github/workflows/node-ci.yml@main
+    with:
+      node-version-file: .nvmrc
+      postgres: true
+      migrate-command: npx prisma migrate deploy
+      test-command: npm run test:all
+```
+
+| Paramètre | Défaut | Rôle |
+|---|---|---|
+| `node-version` | `22` | Version de Node, ignorée si `node-version-file` est renseigné |
+| `node-version-file` | vide | Lire la version depuis un fichier, ex. `.nvmrc` |
+| `working-directory` | `.` | Dossier du projet Node |
+| `postgres` | `false` | Démarre PostgreSQL et fournit `DATABASE_URL` (`postgresql://ci:ci@localhost:5432/app_test`) |
+| `postgres-image` | `postgres:17-alpine` | Image de la base de test |
+| `migrate-command` | vide | Lancée après le build, avant les tests |
+| `test-command` | `npm test` | Commande de tests |
+
+Les scripts `lint`, `typecheck` et `build` doivent exister dans `package.json` :
+s'il en manque un, la CI échoue au lieu de passer au vert sans rien vérifier.
 
 ## Politique actuelle (phase 1)
 
