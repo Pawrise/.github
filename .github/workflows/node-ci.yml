@@ -3,6 +3,8 @@
 #
 # - Chaque script npm appelé (lint, typecheck, build) doit exister : un script
 #   manquant fait échouer la CI au lieu de la laisser passer au vert sans rien vérifier.
+# - npm audit après l'installation : signale sans bloquer par défaut, bloque à partir
+#   du niveau audit-level (dépendances de production seulement) si on le renseigne.
 # - Base PostgreSQL optionnelle (postgres: true). Quand elle est désactivée, l'image
 #   du service est vide et GitHub ne démarre pas le conteneur.
 #
@@ -53,6 +55,10 @@ on:
         description: "Commande de tests"
         type: string
         default: "npm test"
+      audit-level:
+        description: "Niveau npm audit qui fait échouer la CI, sur les dépendances de production (vide = signale sans bloquer)"
+        type: string
+        default: ""
 
 jobs:
   build-test:
@@ -74,10 +80,10 @@ jobs:
       run:
         working-directory: ${{ inputs.working-directory }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Set up Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: ${{ inputs.node-version-file == '' && inputs.node-version || '' }}
           node-version-file: ${{ inputs.node-version-file != '' && format('{0}/{1}', inputs.working-directory, inputs.node-version-file) || '' }}
@@ -86,6 +92,16 @@ jobs:
 
       - name: Install
         run: npm ci
+
+      - name: Audit des dépendances
+        env:
+          AUDIT_LEVEL: ${{ inputs.audit-level }}
+        run: |
+          if [ -n "$AUDIT_LEVEL" ]; then
+            npm audit --omit=dev --audit-level="$AUDIT_LEVEL"
+          else
+            npm audit || echo "::warning::Vulnérabilités trouvées par npm audit (non bloquant)."
+          fi
 
       - name: Lint
         run: npm run lint
