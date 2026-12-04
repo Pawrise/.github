@@ -82,7 +82,7 @@ jobs:
       # 4. Push GHCR (multi-arch) — uniquement sur push vers main
       - name: Login GHCR
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        uses: docker/login-action@v3
+        uses: docker/login-action@v4
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
