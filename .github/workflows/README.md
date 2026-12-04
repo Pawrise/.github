@@ -66,6 +66,7 @@ jobs:
 | `postgres-image` | `postgres:17-alpine` | Image de la base de test |
 | `migrate-command` | vide | Lancée après le build, avant les tests |
 | `test-command` | `npm test` | Commande de tests |
+| `audit-level` | vide | `npm audit` signale sans bloquer ; avec `critical` ou `high`, échoue sur les dépendances de production |
 
 Les scripts `lint`, `typecheck` et `build` doivent exister dans `package.json` :
 s'il en manque un, la CI échoue au lieu de passer au vert sans rien vérifier.
