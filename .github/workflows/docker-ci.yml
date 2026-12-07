@@ -50,7 +50,7 @@ jobs:
       # Publie sur main (push ou relance manuelle) et sur les tags vX.Y.Z.
       PUBLISH: ${{ (github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')) || (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # 1. Lint du Dockerfile
       - name: Hadolint
