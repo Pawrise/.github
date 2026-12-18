@@ -64,9 +64,26 @@ def date(s):
 
 # ---- Dependabot : failles ouvertes ---------------------------------------
 def failles():
+    """Renvoie (liste, None) ou (None, raison). Ne fait jamais échouer la veille."""
     if not ALERTS_TOKEN:
-        return None
-    rows = gh_all(f"/orgs/{ORG}/dependabot/alerts?state=open&per_page=100", ALERTS_TOKEN)
+        return None, "jeton DEPENDABOT_READ_TOKEN absent"
+    try:
+        rows = gh_all(f"/orgs/{ORG}/dependabot/alerts?state=open&per_page=100", ALERTS_TOKEN)
+    except urllib.error.HTTPError as e:
+        print(f"::warning::Alertes Dependabot de l'organisation refusées ({e.code}) : essai dépôt par dépôt.")
+        rows, refus = [], 0
+        repos = gh_all(f"/orgs/{ORG}/repos?per_page=100", GH_TOKEN)
+        for repo in repos:
+            if repo.get("archived"):
+                continue
+            try:
+                rows += gh_all(f"/repos/{ORG}/{repo['name']}/dependabot/alerts?state=open&per_page=100",
+                               ALERTS_TOKEN)
+            except urllib.error.HTTPError:
+                refus += 1
+        if refus == len([r for r in repos if not r.get("archived")]):
+            return None, (f"jeton refusé par GitHub ({e.code}) : vérifier qu'il vise l'organisation "
+                          f"et qu'il est approuvé")
     return [{
         "repo": short(a["repository"]["name"]),
         "sev": a["security_advisory"]["severity"],
@@ -75,7 +92,7 @@ def failles():
         "fix": (a.get("security_vulnerability") or {}).get("first_patched_version") or {},
         "url": a["html_url"],
         "new": date(a["created_at"]) >= SINCE,
-    } for a in rows]
+    } for a in rows], None
 
 
 # ---- Dependabot : PR ouvertes par le bot ---------------------------------
@@ -136,12 +153,14 @@ def par_repo(items):
 
 def message():
     jour = f"{JOURS[NOW.weekday()]} {NOW:%d/%m}"
-    F = failles()
+    F, raison = failles()
     total_pr, prs = prs_dependabot()
     S = sonar()
     out = []
 
     if MODE == "quotidien":
+        if F is None:
+            print(f"::warning::Failles Dependabot ignorées : {raison}.")
         nouvelles = [f for f in (F or []) if f["new"] and f["sev"] in GRAVES]
         new_prs = [p for p in prs if p["new"]]
         gates = [s for s in S if s["change"]]
@@ -160,7 +179,7 @@ def message():
     else:
         out.append(f"**Point hebdo Pawrise · {jour}**")
         if F is None:
-            out.append("**Failles Dependabot** : jeton DEPENDABOT_READ_TOKEN absent, section ignorée.")
+            out.append(f"**Failles Dependabot** : section ignorée, {raison}.")
         else:
             n = {s: sum(f["sev"] == s for f in F) for s in SEVERITES}
             detail = ", ".join(f"{v} {s}" for s, v in n.items() if v)
