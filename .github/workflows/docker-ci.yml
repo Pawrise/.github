@@ -65,7 +65,7 @@ jobs:
 
       # 2. Build single-arch chargé en local pour le scan
       - name: Build (cible de scan)
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: ${{ inputs.context }}
           file: ${{ inputs.context }}/${{ inputs.dockerfile }}
@@ -115,7 +115,7 @@ jobs:
 
       - name: Build & push (multi-arch)
         if: env.PUBLISH == 'true'
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: ${{ inputs.context }}
           file: ${{ inputs.context }}/${{ inputs.dockerfile }}
