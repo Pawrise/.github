@@ -16,6 +16,7 @@ ici, et appelés par chaque repo avec un fichier appelant de quelques lignes
 | `python-ci.yml` | pawrise-data, pawrise-assistant | **auto-détecte uv / poetry / pip** · ruff (lint) · ruff format · pytest |
 | `rust-ci.yml` | pawrise-backend | fmt · clippy · test · cargo audit |
 | `node-ci.yml` | pawrise-api-core, pawrise-vet-portal | npm ci · lint · typecheck · build · migrations (option) · tests · **base PostgreSQL de test en option** |
+| `veille-securite-qualite.yml` | l'organisation (planifié, pas appelé) | du mardi au vendredi à 9 h : nouvelles failles Dependabot graves, PR Dependabot, Quality Gate qui change, seulement s'il y a du nouveau · le lundi : point complet · salon Discord de veille (`DISCORD_VEILLE_WEBHOOK_URL`) · jeton `DEPENDABOT_READ_TOKEN` (lecture des alertes) |
 
 > À venir quand les repos auront du code : `mobile` (Kotlin/Android, Swift/iOS)
 > et `firmware` (C/Zephyr). CI plus spécialisée, on l'ajoutera le moment venu.

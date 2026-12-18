@@ -1,0 +1,50 @@
+# Veille sécurité et qualité de toute l'organisation, postée sur Discord.
+# - Du mardi au vendredi : un message seulement s'il y a du nouveau depuis 24 h
+#   (failles Dependabot graves, PR Dependabot, Quality Gate SonarQube qui change).
+# - Le lundi : le point hebdomadaire complet.
+# Une alerte Dependabot ne peut pas déclencher de workflow, d'où le passage planifié.
+name: veille-securite-qualite
+
+on:
+  schedule:
+    - cron: "0 8 * * 1-5" # 9 h à Paris en hiver (10 h en été), du lundi au vendredi
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "auto = hebdo le lundi, quotidien les autres jours"
+        type: choice
+        options: [auto, quotidien, hebdo]
+        default: auto
+      dry-run:
+        description: "Afficher le message dans les logs sans l'envoyer"
+        type: boolean
+        default: false
+
+permissions: {}
+
+concurrency:
+  group: veille-securite-qualite
+  cancel-in-progress: false
+
+jobs:
+  veille:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Veille et envoi Discord
+        env:
+          MODE: ${{ inputs.mode || 'auto' }}
+          DRY_RUN: ${{ inputs.dry-run || false }}
+          # Lecture des PR publiques (recherche GitHub).
+          GITHUB_TOKEN: ${{ github.token }}
+          # Jeton à accès limité, lecture seule : « Dependabot alerts : read » sur l'organisation.
+          # Le GITHUB_TOKEN d'Actions ne peut pas lire les alertes Dependabot.
+          DEPENDABOT_TOKEN: ${{ secrets.DEPENDABOT_READ_TOKEN }}
+          # Salon dédié à la veille ; à défaut, le salon des alertes de CI.
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_VEILLE_WEBHOOK_URL || secrets.DISCORD_WEBHOOK_URL }}
+        run: python3 .github/scripts/veille.py
